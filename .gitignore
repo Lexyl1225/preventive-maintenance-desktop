@@ -18,6 +18,7 @@ uploads/trash/
 *.swp
 *.swo
 *~
+.vs/
 
 # OS
 .DS_Store
