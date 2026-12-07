@@ -1,9 +1,9 @@
 {
   "name": "preventive-maintenance-desktop",
-  "version": "1.0.0",
-  "description": "Desktop application for Preventive Maintenance using the existing web app at https://preventive-maintenance.cloud",
+  "version": "2.0.0",
+  "description": "Desktop application for Preventive Maintenance",
   "main": "main.js",
-  "homepage": "https://github.com/testminergate1225-beep/preventive-maintenance",
+  "homepage": "https://github.com/testminergate1225-beep/preventive-maintenance_v2",
   "author": {
     "name": "Tom's World",
     "email": "testminergate1225@gmail.com"
@@ -23,6 +23,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "ui/**/*",
       "icon.ico",
       "icon/**/*",
       "images/**/*",
@@ -48,9 +49,12 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://github.com/testminergate1225-beep/preventive-maintenance/releases/latest/download"
+        "url": "https://github.com/Lexyl1225/preventive-maintenance-desktop/releases"
       }
     ]
+  },
+  "overrides": {
+    "tar": "^8.1.5"
   },
   "devDependencies": {
     "electron": "^45.3.2",
