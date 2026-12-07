@@ -12,6 +12,9 @@ uploads/
 uploads_trash/
 uploads/trash/
 
+# Build files
+dist/
+
 # IDE
 .vscode/
 .idea/
