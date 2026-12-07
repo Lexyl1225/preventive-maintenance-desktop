@@ -4,6 +4,38 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 
 let mainWindow;
+let splashWindow;
+
+const HOME_URL = 'https://v2.epmsystem.online';
+const APP_BG = '#0a0e17';          // matches the site's dark theme — no white flash
+const SPLASH_MIN_MS = 1400;        // keep the splash up long enough to not "blink"
+const SPLASH_MAX_MS = 20000;       // never hold the user on the splash longer than this
+let lastFailedURL = null;
+
+// Startup splash with gear animation, shown while the main window loads in the background
+function createSplash() {
+  splashWindow = new BrowserWindow({
+    width: 580,
+    height: 320,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: true,
+    show: false,
+    center: true,
+    icon: getResourcePath('icon.ico'),
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
+  });
+  splashWindow.loadFile(path.join(__dirname, 'ui', 'splash.html'), { query: { v: app.getVersion() } });
+  splashWindow.once('ready-to-show', () => splashWindow && splashWindow.show());
+  splashWindow.on('closed', () => { splashWindow = null; });
+}
+
+function setSplashStatus(text) {
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    splashWindow.webContents.executeJavaScript(`window.setStatus && window.setStatus(${JSON.stringify(text)})`).catch(() => {});
+  }
+}
 
 // Resolve paths that work in both dev and packaged (asar) mode
 function getResourcePath(...parts) {
@@ -25,9 +57,17 @@ function createWindow() {
     const filePath = getResourcePath(urlPath);
     return net.fetch(pathToFileURL(filePath).toString());
   });
+  const startedAt = Date.now();
+  createSplash();
+
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    minWidth: 800,
+    minHeight: 560,
+    show: false,
+    backgroundColor: APP_BG,
+    title: 'Preventive Maintenance',
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -37,73 +77,56 @@ function createWindow() {
     icon: getResourcePath('icon.ico')
   });
 
+  // Reveal the main window (and close the splash) once the first page is ready
+  let revealed = false;
+  function revealMain() {
+    if (revealed || mainWindow.isDestroyed()) return;
+    revealed = true;
+    const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - startedAt));
+    setTimeout(() => {
+      if (mainWindow.isDestroyed()) return;
+      mainWindow.show();
+      mainWindow.focus();
+      if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
+    }, wait);
+  }
+  setTimeout(revealMain, SPLASH_MAX_MS);
+
+  mainWindow.webContents.once('did-start-loading', () => setSplashStatus('Connecting to server…'));
+  mainWindow.webContents.once('dom-ready', () => {
+    setSplashStatus('Preparing workspace…');
+    revealMain();
+  });
+
   // Load your web app URL
-  mainWindow.loadURL('https://preventive-maintenance.tomsworld.cloud');
+  mainWindow.loadURL(HOME_URL);
 
-  // Small JS snippets to show/hide a toast inside the page
-  const SHOW_LOADING_TOAST_JS = `
-    (function(){
-      try{
-        var id = 'epm-loading-toast';
-        var el = document.getElementById(id);
-        if(!el){
-          el = document.createElement('div');
-          el.id = id;
-          Object.assign(el.style, {
-            position: 'fixed',
-            bottom: '20px',
-            right: '20px',
-            padding: '8px 12px',
-            background: 'rgba(0,0,0,0.75)',
-            color: '#fff',
-            borderRadius: '6px',
-            zIndex: 2147483647,
-            fontFamily: 'system-ui, -apple-system, Roboto, "Segoe UI", Arial, sans-serif',
-            fontSize: '13px',
-            opacity: '0',
-            transition: 'opacity 180ms ease'
-          });
-          el.textContent = 'Loading page';
-          document.documentElement.appendChild(el);
-          requestAnimationFrame(function(){ el.style.opacity = '1'; });
-        } else {
-          el.style.opacity = '1';
-        }
-        if(window.__epmLoadingToastTimeout) clearTimeout(window.__epmLoadingToastTimeout);
-        window.__epmLoadingToastTimeout = setTimeout(function(){ try{ var e=document.getElementById('epm-loading-toast'); if(e){ e.style.opacity='0'; setTimeout(function(){ e.remove(); },200); } }catch(e){} }, 10000);
-      }catch(e){}
-    })();
-  `;
-
-  const HIDE_LOADING_TOAST_JS = `
-    (function(){
-      try{
-        if(window.__epmLoadingToastTimeout){ clearTimeout(window.__epmLoadingToastTimeout); window.__epmLoadingToastTimeout = null; }
-        var el = document.getElementById('epm-loading-toast');
-        if(el){ el.style.opacity = '0'; setTimeout(function(){ try{ el.remove(); }catch(e){} }, 180); }
-      }catch(e){}
-    })();
-  `;
+  // ── Gear loading overlay: tell the current page when a navigation starts/stops ──
+  const sendLoader = (channel, payload) => {
+    if (!mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+  };
+  mainWindow.webContents.on('did-start-navigation', (details, legacyURL, legacyInPlace, legacyMainFrame) => {
+    const url = details.url || legacyURL;
+    const isMainFrame = details.isMainFrame ?? legacyMainFrame;
+    const sameDoc = details.isSameDocument ?? legacyInPlace;
+    if (!isMainFrame || sameDoc) return;
+    let host = '';
+    try { host = new URL(url).hostname; } catch (e) {}
+    sendLoader('loader:show', { host });
+  });
+  // Covers cancelled navigations and file downloads, where no new page arrives
+  mainWindow.webContents.on('did-stop-loading', () => sendLoader('loader:hide'));
 
   // Handle network errors (only for main frame, not sub-resources)
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-    if (isMainFrame) {
-      // hide any loading toast in case it is showing
-      mainWindow.webContents.executeJavaScript(HIDE_LOADING_TOAST_JS).catch(() => {});
-      dialog.showMessageBox(mainWindow, {
-        type: 'error',
-        title: 'Connection Error',
-        message: 'Failed to load the app. Check your internet connection.',
-        detail: `Error: ${errorDescription} (${errorCode})`,
-        buttons: ['Retry', 'Quit']
-      }).then(result => {
-        if (result.response === 0) {
-          mainWindow.loadURL('https://preventive-maintenance.tomsworld.cloud');
-        } else {
-          app.quit();
-        }
-      });
-    }
+    // -3 (ERR_ABORTED) = navigation was superseded or turned into a download; not a real failure
+    if (!isMainFrame || errorCode === -3) return;
+    lastFailedURL = validatedURL || HOME_URL;
+    setSplashStatus('Server unreachable');
+    mainWindow.loadFile(path.join(__dirname, 'ui', 'offline.html'), {
+      query: { desc: String(errorDescription || ''), code: String(errorCode) }
+    }).catch(() => {});
+    revealMain();
   });
 
   // Open dev tools only in development
@@ -120,7 +143,7 @@ function createWindow() {
         { label: 'Forward', accelerator: 'Alt+Right', click: () => { if (mainWindow.webContents.canGoForward()) mainWindow.webContents.goForward(); } },
         { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => mainWindow.reload() },
         { type: 'separator' },
-        { label: 'Home', accelerator: 'CmdOrCtrl+H', click: () => mainWindow.loadURL('https://preventive-maintenance.tomsworld.cloud') },
+        { label: 'Home', accelerator: 'CmdOrCtrl+H', click: () => mainWindow.loadURL(HOME_URL) },
         { type: 'separator' },
         { label: 'Print', accelerator: 'CmdOrCtrl+P', click: () => printCurrentPage(mainWindow) }
       ]
@@ -137,7 +160,7 @@ function createWindow() {
     {
       label: 'Help',
       submenu: [
-        { label: 'About', click: () => dialog.showMessageBox(mainWindow, { icon: getResourcePath('icon.ico'), message: 'Preventive Maintenance Desktop App\nVersion 1.0.3' }) },
+        { label: 'About', click: () => dialog.showMessageBox(mainWindow, { icon: getResourcePath('icon.ico'), title: 'About', message: 'Preventive Maintenance Desktop', detail: `Version ${app.getVersion()}\nElectron ${process.versions.electron}` }) },
         { type: 'separator' },
         { label: 'How to use EPM', accelerator: 'CmdOrCtrl+G', click: () => mainWindow.loadURL('https://serverx.ratfish-regulus.ts.net/how-to-use-epm-system/') },
         { type: 'separator' }
@@ -154,7 +177,7 @@ function createWindow() {
     {
       label: 'BOM/BOQ System',
       submenu: [
-        { label: 'Login', accelerator: 'CmdOrCtrl+B', click: () => mainWindow.loadURL('https://servery.ratfish-regulus.ts.net/bom/login.php') },
+        { label: 'Login', accelerator: 'CmdOrCtrl+B', click: () => mainWindow.loadURL('https://bom.ratfish-regulus.ts.net/') },
         { type: 'separator' }
 
       ]
@@ -196,6 +219,7 @@ function createWindow() {
     try {
       if (typeof url === 'string' && url.match(/\.pdf(\?|$)/i)) {
         event.preventDefault();
+        sendLoader('loader:show', { host: 'Opening PDF' });
         const tempPath = path.join(app.getPath('temp'), `epm-pdf-${Date.now()}.pdf`);
         const res = await net.fetch(url);
         if (!res || !res.ok) {
@@ -213,6 +237,7 @@ function createWindow() {
         return;
       }
     } catch (err) {
+      sendLoader('loader:hide');
       console.error('Failed to display PDF inline:', err);
       dialog.showMessageBox(mainWindow, {
         type: 'info',
@@ -236,6 +261,7 @@ function createWindow() {
   // Handle back navigation IPC from preload
   ipcMain.on('nav-back', () => { if (mainWindow.webContents.canGoBack()) mainWindow.webContents.goBack(); });
   ipcMain.on('nav-quit', () => app.quit());
+  ipcMain.on('nav-retry', () => mainWindow.loadURL(lastFailedURL || HOME_URL));
 
   // Domains where we want to remove any background images
   const NO_BG_HOSTNAMES = new Set([
@@ -267,9 +293,6 @@ function createWindow() {
             if (document.body) document.body.style.backgroundImage = 'none';
           } catch (e) {}
         `, true);
-
-        // hide loading toast once finished
-        await mainWindow.webContents.executeJavaScript(HIDE_LOADING_TOAST_JS, true).catch(() => {});
       }
     } catch (e) {
       // ignore malformed URLs or other errors
@@ -297,29 +320,6 @@ function createWindow() {
             if (document.body) document.body.style.backgroundImage = 'none';
           } catch (e) {}
         `, true).catch(() => {});
-        // show toast for in-page navigation
-        mainWindow.webContents.executeJavaScript(SHOW_LOADING_TOAST_JS).catch(() => {});
-      }
-    } catch (e) {}
-  });
-
-  // Show toast when a top-level navigation starts
-  mainWindow.webContents.on('did-start-loading', () => {
-    try {
-      const currentURL = mainWindow.webContents.getURL();
-      const hostname = new URL(currentURL).hostname;
-      if (NO_BG_HOSTNAMES.has(hostname)) {
-        mainWindow.webContents.executeJavaScript(SHOW_LOADING_TOAST_JS).catch(() => {});
-      }
-    } catch (e) {}
-  });
-
-  // Also show toast for did-navigate (top-level navigations)
-  mainWindow.webContents.on('did-navigate', (event, url) => {
-    try {
-      const hostname = new URL(url).hostname;
-      if (NO_BG_HOSTNAMES.has(hostname)) {
-        mainWindow.webContents.executeJavaScript(SHOW_LOADING_TOAST_JS).catch(() => {});
       }
     } catch (e) {}
   });
