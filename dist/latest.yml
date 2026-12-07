@@ -1,8 +1,8 @@
-version: 1.0.0
+version: 2.0.0
 files:
-  - url: Preventive Maintenance Desktop Setup 1.0.0.exe
-    sha512: XRSgSZuRCIuqRpNxntGa+eQAhMm+ha0vJvPEojliU6+pROq73n2pam8nF0gm6iBJWQrqW4PVsRm4ql1+ofX2gw==
-    size: 103236699
-path: Preventive Maintenance Desktop Setup 1.0.0.exe
-sha512: XRSgSZuRCIuqRpNxntGa+eQAhMm+ha0vJvPEojliU6+pROq73n2pam8nF0gm6iBJWQrqW4PVsRm4ql1+ofX2gw==
-releaseDate: '2026-03-13T07:25:54.314Z'
+  - url: Preventive Maintenance Desktop Setup 2.0.0.exe
+    sha512: m+U+lnE09Xum8yiib4a9VFPH06Zqx2rXhSIgtK4VEbz+fgGuzbw+oGITggGOAGgb+O6lfpvkaesjEh7xFd/DpA==
+    size: 122004973
+path: Preventive Maintenance Desktop Setup 2.0.0.exe
+sha512: m+U+lnE09Xum8yiib4a9VFPH06Zqx2rXhSIgtK4VEbz+fgGuzbw+oGITggGOAGgb+O6lfpvkaesjEh7xFd/DpA==
+releaseDate: '2026-12-07T22:36:07.397Z'
