@@ -4,14 +4,14 @@ This is a windows application for the preventive maintenance web apps. You can i
 Admin User has the privilege to delete files while the regular user has no privilege to delete any existing files.
 
 How to Create an account?
-1. On the login screen click on signup button
-2. Fill in your Full name, Email Address, Enter you desired Password and Confirm your password
-3. You need an existing users (Regular user or an Admin) to proceed with the account creation.
-4. Click Create Account and your account has been created you will be redirected to login screen
+1. On the login screen click on forgot password button
+2. Fill in your Email Address the one you use before (version1), An email will be sent to your email address (note: You must have to contact the admin first to add your email account before you can use forgot password).
+3. Click on the password reset link, Enter you desired Password and Confirm your password
+4. Click ok and your account has been activated you will be redirected to login screen
 5. Input your Account Email Address and your Password once authenticated you will be redirected to preventive maintenance landing page.
 6. You may now start encoding your preventive maintenance reports
 
-## Features
+## Features (version 1)
 - Preventive maintenance records
     - Branch Code, Branch Name, Location, Date Performed, Name Of Equipment, Task, Status, Perfomed by - The one who performs the Job, Verified by - The on who is present during the maintenance. Next Due - Date of next Preventive maintenance ussually every quarter, Notes - Where you can add more details on the performed Job.
     - View Saved Records - Where you can view your records
@@ -46,12 +46,22 @@ How to Create an account?
 
 For more information please visit : https://serverx.ratfish-regulus.ts.net/how-to-use-epm-system/
 
+## Version 2 UI
+
+<img src="/images/pm-desktop-ui.png" width="50%"><img src="/images/pm-desktop-ui2.png" width="50%">
+
+## Web Version is live at
+
+https://epmsystem.online
+https://v2.epmsystem.online
+https://www.epmsystem.online
+https://bom.ratfish-regulus.ts.net
+
 ## Prerequisites
 - PHP 7.4+
 - Node.js
 - Docker (optional)
 - MySQL/Database
-- Cloudflare account
 - Domain Name
 
 ## Installation
