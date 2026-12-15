@@ -1,6 +1,7 @@
 // preload.js
 const { ipcRenderer, contextBridge } = require('electron');
 const { createLoader } = require('./ui/loader');
+const { mountUpdateButton } = require('./ui/update-button');
 
 // Expose safe IPC methods to renderer
 contextBridge.exposeInMainWorld('electronNav', {
@@ -40,7 +41,12 @@ window.addEventListener('DOMContentLoaded', () => {
   window.print = () => ipcRenderer.send('print-page');
 
   // Only inject UI enhancements on the main window (not popups/previews)
-  if (window.opener || isAppScreen) return;
+  if (window.opener) return;
+  if (isAppScreen) {
+    // No logo header here, but an update may be what fixes the connection
+    mountUpdateButton({ ipcRenderer, header: null });
+    return;
+  }
 
   const tomsImgURL = `app-asset://local/images/twled_logo.png`;
 
@@ -139,6 +145,9 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   document.head.appendChild(bgStyle);
+
+  // Update button, at the right of the logo header
+  mountUpdateButton({ ipcRenderer, header });
 
   // Light, high-contrast theme for sites designed for a white background
   // (e.g. the Electrical Accomplishment reports). The dark blurred backdrop

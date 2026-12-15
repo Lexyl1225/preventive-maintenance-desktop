@@ -2,9 +2,22 @@ const { app, BrowserWindow, Menu, ipcMain, dialog, shell, protocol, net } = requ
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const { createUpdater } = require('./updater');
 
 let mainWindow;
 let splashWindow;
+let updater;
+
+// The "version" file is the one place to change the app version (see scripts/sync-version.js)
+const APP_VERSION = readVersion();
+
+function readVersion() {
+  try {
+    const text = fs.readFileSync(path.join(__dirname, 'version'), 'utf8').trim();
+    if (/^\d+\.\d+\.\d+$/.test(text)) return text;
+  } catch (e) { /* fall through */ }
+  return app.getVersion();
+}
 
 const HOME_URL = 'https://v2.epmsystem.online';
 const APP_BG = '#0a0e17';          // matches the site's dark theme — no white flash
@@ -26,7 +39,7 @@ function createSplash() {
     icon: getResourcePath('icon.ico'),
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
   });
-  splashWindow.loadFile(path.join(__dirname, 'ui', 'splash.html'), { query: { v: app.getVersion() } });
+  splashWindow.loadFile(path.join(__dirname, 'ui', 'splash.html'), { query: { v: APP_VERSION } });
   splashWindow.once('ready-to-show', () => splashWindow && splashWindow.show());
   splashWindow.on('closed', () => { splashWindow = null; });
 }
@@ -160,7 +173,8 @@ function createWindow() {
     {
       label: 'Help',
       submenu: [
-        { label: 'About', click: () => dialog.showMessageBox(mainWindow, { icon: getResourcePath('icon.ico'), title: 'About', message: 'Preventive Maintenance Desktop', detail: `Version ${app.getVersion()}\nElectron ${process.versions.electron}` }) },
+        { label: 'Check for Updates…', click: () => updater.open() },
+        { label: 'About', click: () => dialog.showMessageBox(mainWindow, { icon: getResourcePath('icon.ico'), title: 'About', message: 'Preventive Maintenance Desktop', detail: `Version ${APP_VERSION}\nElectron ${process.versions.electron}` }) },
         { type: 'separator' },
         { label: 'How to use EPM', accelerator: 'CmdOrCtrl+G', click: () => mainWindow.loadURL('https://serverx.ratfish-regulus.ts.net/how-to-use-epm-system/') },
         { type: 'separator' }
@@ -357,7 +371,11 @@ async function printCurrentPage(win) {
 }
 
 // App lifecycle
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  updater = createUpdater({ getWindow: () => mainWindow, currentVersion: APP_VERSION });
+  createWindow();
+  updater.start();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

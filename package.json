@@ -1,6 +1,6 @@
 {
   "name": "preventive-maintenance-desktop",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Desktop application for Preventive Maintenance",
   "main": "main.js",
   "homepage": "https://github.com/testminergate1225-beep/preventive-maintenance_v2",
@@ -10,8 +10,12 @@
   },
   "license": "MIT",
   "scripts": {
+    "sync-version": "node scripts/sync-version.js",
+    "prestart": "npm run sync-version",
     "start": "electron .",
+    "prebuild": "npm run sync-version",
     "build": "electron-builder build --win --publish never",
+    "prebuild:publish": "npm run sync-version",
     "build:publish": "electron-builder build --win --publish always"
   },
   "build": {
@@ -23,6 +27,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "updater.js",
+      "version",
       "ui/**/*",
       "icon.ico",
       "icon/**/*",
