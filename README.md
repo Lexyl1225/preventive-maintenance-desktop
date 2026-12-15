@@ -75,6 +75,15 @@ https://bom.ratfish-regulus.ts.net
 ## Usage
 Install the app in windows 10 or windows 11 Login in the desktop and your done
 
+## App updates
+The desktop app checks [GitHub Releases](https://github.com/Lexyl1225/preventive-maintenance-desktop/releases) shortly after it starts and every 6 hours. The button at the right of the header (also in Help > Check for Updates…) shows when a new version is available, downloads it, verifies it, and installs it after you confirm.
+
+To release a new version:
+1. Change the number in the `version` file (for example 2.0.0 to 2.1.0). package.json is updated from it automatically
+2. npm run build
+3. Create a GitHub release, for example with the tag `pm-v2.1.0`, and write what changed in the description. Users see this text in the app.
+4. Attach `dist/Preventive Maintenance Desktop Setup 2.1.0.exe` and publish. Keep the version number in the file name, the app reads it from there. Drafts and pre-releases are ignored.
+
 ## Technologies
 - PHP, Node.js
 
